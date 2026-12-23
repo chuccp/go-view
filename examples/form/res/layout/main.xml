@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout orientation="vertical" padding="20" gap="12">
+    <LinearLayout orientation="horizontal" gap="10">
+        <ImageView id="logo" src="@drawable/logo" width="40" height="40" layout_gravity="center_vertical" tooltip="Drawable loaded from res/drawable" />
+        <TextView text="@string/app_title" textSize="22" bold="true" layout_gravity="center_vertical" />
+    </LinearLayout>
+
+    <EditText id="name" hint="@string/name_hint" />
+    <CheckBox id="subscribe" text="@string/subscribe" />
+
+    <TextView text="@string/priority" textSize="14" />
+    <RadioGroup id="priority" orientation="horizontal" gap="16">
+        <RadioButton id="low" text="@string/low" checked="true" />
+        <RadioButton id="high" text="@string/high" />
+    </RadioGroup>
+
+    <TextView text="Plan size" textSize="14" />
+    <Spinner id="size" items="Small|Medium|Large" selection="1" width="match_parent" />
+
+    <TextView id="result" text="@string/ready" />
+
+    <ScrollView id="scroll" height="180" radius="6" padding="6">
+        <LinearLayout id="rows" orientation="vertical" gap="6" width="match_parent" />
+    </ScrollView>
+
+    <LinearLayout orientation="horizontal" gap="8">
+        <Button id="details" text="@string/details" />
+        <Button id="dialog" text="@string/dialog" />
+        <Button id="recreate" text="@string/recreate" />
+    </LinearLayout>
+</LinearLayout>

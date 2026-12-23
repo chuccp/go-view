@@ -1,0 +1,5 @@
+<LinearLayout orientation="vertical" gravity="center" gap="12" padding="20">
+    <TextView id="title" text="@string/app_title" textSize="20" bold="true" />
+    <TextView id="count" text="@string/count_zero" textSize="16" />
+    <Button id="add" text="@string/add" />
+</LinearLayout>

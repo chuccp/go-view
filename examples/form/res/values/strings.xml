@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_title">go-view form</string>
+    <string name="name_hint">Your name</string>
+    <string name="subscribe">Subscribe to updates</string>
+    <string name="priority">Priority</string>
+    <string name="low">Low</string>
+    <string name="high">High</string>
+    <string name="details">Open detail…</string>
+    <string name="dialog">Open dialog…</string>
+    <string name="recreate">Recreate</string>
+    <string name="ready">Fill the form and pick a row</string>
+</resources>

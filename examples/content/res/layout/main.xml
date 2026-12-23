@@ -1,0 +1,54 @@
+<LinearLayout
+    orientation="vertical"
+    padding="24"
+    gap="12"
+    background="#111318">
+    <TextView text="Content controls" textSize="26" bold="true" />
+    <TextView text="Editable suggestions, rich text, Markdown, source and diff rendering" textColor="#a1a1aa" />
+
+    <LinearLayout orientation="horizontal" gap="12">
+        <ComboBox
+            id="language"
+            width="220dp"
+            text="Go"
+            items="Go|Rust|Swift|TypeScript"
+            filterOnInput="true" />
+        <Autocomplete
+            id="package"
+            width="260dp"
+            hint="Search packages"
+            items="net/http|net/url|encoding/json|encoding/xml"
+            openOnInput="true" />
+    </LinearLayout>
+
+    <LinearLayout orientation="horizontal" gap="16" height="630dp">
+        <LinearLayout width="0dp" layout_weight="1" orientation="vertical" gap="8">
+            <TextView text="RichTextEditor" bold="true" />
+            <RichTextEditor
+                id="rich"
+                height="180dp"
+                minLines="6"
+                text="Bold titles, italic emphasis and links can be edited inline." />
+            <TextView text="Markdown" bold="true" />
+            <Markdown
+                id="markdown"
+                height="390dp"
+                text="# Desktop content&#10;&#10;Rendered with **retained views**, [links](https://example.com), lists and code.&#10;&#10;- ComboBox and Autocomplete&#10;- RichTextEditor&#10;- Markdown&#10;&#10;```go&#10;ctx.GetWindow().SetTitle(&quot;go-view&quot;)&#10;```" />
+        </LinearLayout>
+        <LinearLayout width="0dp" layout_weight="1" orientation="vertical" gap="8">
+            <TextView text="CodeEditor · Go" bold="true" />
+            <CodeEditor
+                id="code"
+                height="285dp"
+                language="go"
+                tabSize="4"
+                minLines="10"
+                text="package main&#10;&#10;import &quot;fmt&quot;&#10;&#10;func main() {&#10;&#9;values := []int{1, 2, 3}&#10;&#9;for _, value := range values {&#10;&#9;&#9;fmt.Println(value)&#10;&#9;}&#10;}" />
+            <TextView text="DiffViewer" bold="true" />
+            <DiffViewer
+                id="diff"
+                height="285dp"
+                text="diff --git a/main.go b/main.go&#10;--- a/main.go&#10;+++ b/main.go&#10;@@ -1,3 +1,4 @@&#10; package main&#10;-println(&quot;old&quot;)&#10;+fmt.Println(&quot;new&quot;)&#10;+fmt.Println(&quot;added&quot;)&#10; }" />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

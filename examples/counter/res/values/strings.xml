@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_title">计数器</string>
+    <string name="count_zero">点击次数：0</string>
+    <string name="add">加一</string>
+</resources>
