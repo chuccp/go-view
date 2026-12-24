@@ -115,6 +115,10 @@ type Theme struct {
 	Radius          float32
 	Spacing         float32
 	FontSize        float32
+	// FontFamily supplies the renderer-wide default family for text that has
+	// no explicit family in its ancestor chain. Comma-separated fallbacks are
+	// supported, for example "Microsoft YaHei, Segoe UI".
+	FontFamily string
 }
 
 func (t *Theme) radius() float32 {

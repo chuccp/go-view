@@ -130,7 +130,7 @@ func (r *viewRoot) stopAnimationsIn(root *View, reason *AnimationFinishReason) {
 		return
 	}
 	for v := range r.animations {
-		if isWithinView(root, v) {
+		if isWithinView(v, root) {
 			r.stopAnimation(v, reason)
 		}
 	}
@@ -141,7 +141,7 @@ func (r *viewRoot) pauseAnimationsIn(root *View) {
 		return
 	}
 	for v, state := range r.animations {
-		if isWithinView(root, v) {
+		if isWithinView(v, root) {
 			state.Paused = true
 			state.HasLast = false
 		}
@@ -153,7 +153,7 @@ func (r *viewRoot) resumeAnimationsIn(root *View) {
 		return
 	}
 	for v, state := range r.animations {
-		if !isWithinView(root, v) || !v.IsShown() || !v.IsEnabled() {
+		if !isWithinView(v, root) || !v.IsShown() || !v.IsEnabled() {
 			continue
 		}
 		state.Paused = false

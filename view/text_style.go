@@ -259,6 +259,9 @@ func (v *View) resolvedFontFamily() string {
 			return n.fontFamily
 		}
 	}
+	if families := v.themeFontFamilies(); len(families) > 0 {
+		return families[0]
+	}
 	return ""
 }
 
@@ -267,6 +270,9 @@ func (v *View) resolvedFontFallbacks() []string {
 		if n.fontFamilies != nil && len(n.fontFamilies.names) > 1 {
 			return append([]string(nil), n.fontFamilies.names[1:]...)
 		}
+	}
+	if families := v.themeFontFamilies(); len(families) > 1 {
+		return append([]string(nil), families[1:]...)
 	}
 	return nil
 }
@@ -280,6 +286,9 @@ func (v *View) resolvedFontFamilyList() []string {
 			return []string{n.fontFamily}
 		}
 	}
+	if families := v.themeFontFamilies(); len(families) > 0 {
+		return families
+	}
 	return nil
 }
 
@@ -292,7 +301,21 @@ func (v *View) resolvedFontFamilySet() *FontFamilySet {
 			return NewFontFamilySet(n.fontFamily)
 		}
 	}
+	if families := v.themeFontFamilies(); len(families) > 0 {
+		return NewFontFamilySet(families...)
+	}
 	return nil
+}
+
+func (v *View) themeFontFamilies() []string {
+	if v == nil {
+		return nil
+	}
+	theme := v.Theme()
+	if theme == nil || strings.TrimSpace(theme.FontFamily) == "" {
+		return nil
+	}
+	return splitFontFamilies(theme.FontFamily)
 }
 
 func splitFontFamilies(value string) []string {

@@ -4,6 +4,8 @@ package win32
 
 import (
 	"runtime"
+	"slices"
+	"strings"
 	"syscall"
 	"unsafe"
 
@@ -223,47 +225,75 @@ func createDWriteFontFace(family string, weight, style uint32) uintptr {
 	return face
 }
 
+func d2dFontFamilyCandidates(paint view.Paint) []string {
+	candidates := make([]string, 0, paint.FontFamilyCount()+1)
+	for index := 0; index < paint.FontFamilyCount(); index++ {
+		name := strings.TrimSpace(paint.FontFamilyAt(index))
+		if name == "" || slices.Contains(candidates, name) {
+			continue
+		}
+		candidates = append(candidates, name)
+	}
+	if len(candidates) == 0 {
+		defaultFamily := "Segoe UI"
+		if paint.Monospace {
+			defaultFamily = "Consolas"
+		}
+		candidates = append(candidates, defaultFamily)
+	}
+	return candidates
+}
+
 func (c *d2dCanvas) textFormat(paint view.Paint) uintptr {
 	key := d2dFontKey{
 		size:      paint.TextSize,
 		bold:      paint.Bold,
+		weight:    effectiveFontWeight(paint),
+		family:    paint.FontFamily,
+		families:  paint.FontFamilies,
 		italic:    paint.Italic,
 		monospace: paint.Monospace,
 	}
 	if format := c.textFormats[key]; format != 0 {
 		return format
 	}
-	familyName := "Segoe UI"
-	if paint.Monospace {
-		familyName = "Consolas"
-	}
-	family, _ := syscall.UTF16PtrFromString(familyName)
-	locale, _ := syscall.UTF16PtrFromString("en-us")
+	locale, _ := syscall.UTF16PtrFromString("zh-CN")
 	size := paint.TextSize
 	if size <= 0 {
 		size = 14
 	}
-	weight := uint32(400)
-	if paint.Bold {
-		weight = 700
-	}
+	weight := uint32(effectiveFontWeight(paint))
 	style := uint32(0)
 	if paint.Italic {
 		style = 1
 	}
 	var format uintptr
-	result := d2dCreateTextFormatFunc(
-		dwriteFactory,
-		uintptr(unsafe.Pointer(family)),
-		0,
-		weight,
-		style,
-		5,
-		size,
-		uintptr(unsafe.Pointer(locale)),
-		uintptr(unsafe.Pointer(&format)),
-	)
-	if hresultError(result) != nil || format == 0 {
+	// DrawTextLayout cannot use the ASCII glyph-run cache, so this text format is
+	// what decides the font for Chinese and other complex-script text. Try the
+	// configured family chain just like font() does for ASCII glyph runs.
+	for _, familyName := range d2dFontFamilyCandidates(paint) {
+		family, _ := syscall.UTF16PtrFromString(familyName)
+		result := d2dCreateTextFormatFunc(
+			dwriteFactory,
+			uintptr(unsafe.Pointer(family)),
+			0,
+			weight,
+			style,
+			5,
+			size,
+			uintptr(unsafe.Pointer(locale)),
+			uintptr(unsafe.Pointer(&format)),
+		)
+		runtime.KeepAlive(family)
+		if hresultError(result) == nil && format != 0 {
+			break
+		}
+		if format != 0 {
+			releaseCOM(format)
+			format = 0
+		}
+	}
+	if format == 0 {
 		return 0
 	}
 	callCOM(format, 3, 0) // leading

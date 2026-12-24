@@ -308,6 +308,31 @@ func TestFontFamilyFallbackOrderIsRetainedAndInherited(t *testing.T) {
 	}
 }
 
+func TestThemeFontFamilyAppliesWithoutExplicitLocalFont(t *testing.T) {
+	theme := LightTheme()
+	theme.FontFamily = "Microsoft YaHei, Segoe UI"
+	ctx := &testContext{theme: theme}
+	root := NewFrameLayout(ctx)
+	text := NewTextView(ctx, "微软雅黑")
+	root.AddView(text)
+
+	paint := text.paint(text.View)
+	if paint.FontFamilyCount() != 2 ||
+		paint.FontFamilyAt(0) != "Microsoft YaHei" ||
+		paint.FontFamilyAt(1) != "Segoe UI" {
+		t.Fatalf("theme font chain = %d %q %q",
+			paint.FontFamilyCount(), paint.FontFamilyAt(0), paint.FontFamilyAt(1))
+	}
+
+	text.SetFontFamily("Inter")
+	if got := text.resolvedFontFamily(); got != "Inter" {
+		t.Fatalf("explicit local font did not override theme default: %q", got)
+	}
+	if got := text.resolvedFontFamilyList(); len(got) != 1 || got[0] != "Inter" {
+		t.Fatalf("explicit local font chain = %#v", got)
+	}
+}
+
 func TestTextLayoutMetricsReportFontResolutionSupport(t *testing.T) {
 	ctx := &testContext{}
 	host := NewViewHost(ctx, 120, 40, nil)
