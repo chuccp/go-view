@@ -27,6 +27,10 @@ type EditText struct {
 	offsetsDirty bool
 	scrollX      float32
 	scrollY      float32
+	scrollLine   float32 // actual rendered line extent including line spacing
+	scrollHeight float32 // laid-out text height used by the native scrollbar
+	scrollbar    *Scrollbar
+	lastCaret    int
 
 	lines      []editTextLine
 	linesDirty bool
@@ -60,7 +64,7 @@ type editTextSnapshot struct {
 
 // NewEditText creates a single-line text field.
 func NewEditText(ctx Context, text ...string) *EditText {
-	e := &EditText{minLines: 1, linesDirty: true, undoLimit: 100}
+	e := &EditText{minLines: 1, linesDirty: true, undoLimit: 100, lastCaret: -1}
 	e.View = NewCustomView(ctx, e)
 	e.SetFocusable(true)
 	e.SetClickable(true)
@@ -88,6 +92,7 @@ func (e *EditText) SetText(s string) *EditText {
 	e.linesDirty = true
 	e.scrollX = 0
 	e.scrollY = 0
+	e.lastCaret = -1
 	e.preferX = false
 	e.undo = nil
 	e.redo = nil
@@ -106,6 +111,28 @@ func (e *EditText) SetUndoLimit(limit int) *EditText {
 	e.undoLimit = max(limit, 0)
 	e.trimUndo()
 	return e
+}
+
+// SetScrollbar enables an interactive vertical scrollbar for a bounded
+// multiline editor. The scrollbar reuses the same geometry and wrapper paint
+// options as ScrollView, but scrolls the editor's own text layout.
+func (e *EditText) SetScrollbar(options ScrollbarOptions) *EditText {
+	if e == nil {
+		return nil
+	}
+	e.scrollbar = NewScrollbar(options)
+	e.linesDirty = true
+	e.RequestLayout()
+	e.Invalidate()
+	return e
+}
+
+// ScrollOffset returns the current vertical internal scroll offset.
+func (e *EditText) ScrollOffset() float32 {
+	if e == nil {
+		return 0
+	}
+	return e.scrollY
 }
 
 // CanUndo reports whether an edit can be reverted.
@@ -157,6 +184,7 @@ func (e *EditText) SetMultiline(multiline bool) *EditText {
 	e.linesDirty = true
 	e.scrollX = 0
 	e.scrollY = 0
+	e.lastCaret = -1
 	e.preferX = false
 	e.undo = nil
 	e.redo = nil

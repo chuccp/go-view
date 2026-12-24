@@ -56,6 +56,9 @@ func (e *EditText) HandleMouseDown(v *View, ev *Event) {
 	if e == nil || v == nil || ev == nil || ev.Button != MouseLeft {
 		return
 	}
+	if e.handleScrollbarPointer(v, ev, true) {
+		return
+	}
 	v.RequestFocus()
 	index := e.indexAt(v, ev.OffsetX, ev.OffsetY)
 	e.selStart, e.selEnd = index, index
@@ -74,7 +77,13 @@ func (e *EditText) CursorAt(v *View, _, _ float32) CursorShape {
 
 // OnMouseMove extends the selection while the left button is held.
 func (e *EditText) HandleMouseMove(v *View, ev *Event) {
-	if e == nil || v == nil || ev == nil || !e.dragging || ev.Buttons&MouseLeft == 0 {
+	if e == nil || v == nil || ev == nil {
+		return
+	}
+	if e.handleScrollbarPointer(v, ev, false) {
+		return
+	}
+	if !e.dragging || ev.Buttons&MouseLeft == 0 {
 		return
 	}
 	index := e.indexAt(v, ev.OffsetX, ev.OffsetY)
@@ -86,11 +95,65 @@ func (e *EditText) HandleMouseMove(v *View, ev *Event) {
 }
 
 // OnMouseUp ends the drag selection.
-func (e *EditText) HandleMouseUp(v *View, _ *Event) {
+func (e *EditText) HandleMouseUp(v *View, ev *Event) {
 	if e == nil {
 		return
 	}
+	if e.handleScrollbarPointer(v, ev, false) {
+		e.dragging = false
+		return
+	}
 	e.dragging = false
+}
+
+// HandleWheel scrolls a bounded multiline editor vertically. At either scroll
+// boundary the event is left unconsumed so an outer scroll container can move.
+func (e *EditText) HandleWheel(v *View, ev *Event) {
+	if e == nil || v == nil || ev == nil || !e.multiline || ev.DeltaY == 0 {
+		return
+	}
+	size := v.contentSize()
+	maxScrollY := max(0, e.scrollHeight-size.Height)
+	if maxScrollY <= 0 {
+		return
+	}
+	lineHeight := e.scrollLine
+	if lineHeight <= 0 {
+		lineHeight = e.logicalLineHeight(v)
+	}
+	before := e.scrollY
+	e.scrollY = clampFloat(e.scrollY+ev.DeltaY*lineHeight*3, 0, maxScrollY)
+	if e.scrollY == before {
+		return
+	}
+	v.Invalidate()
+	ev.PreventDefault()
+	ev.StopPropagation()
+}
+
+func (e *EditText) handleScrollbarPointer(v *View, ev *Event, down bool) bool {
+	if e == nil || v == nil || ev == nil || e.scrollbar == nil || !e.multiline {
+		return false
+	}
+	size := v.contentSize()
+	if e.scrollHeight <= size.Height {
+		return false
+	}
+	viewport := Rect{Right: size.Width, Bottom: size.Height}
+	next, handled := e.scrollbar.HandlePointerAxis(
+		ev, viewport, e.scrollY, size.Height, e.scrollHeight, AxisVertical,
+	)
+	if handled {
+		e.scrollY = clampFloat(next, 0, max(0, e.scrollHeight-size.Height))
+		v.Invalidate()
+		ev.PreventDefault()
+		ev.StopPropagation()
+		return true
+	}
+	if down {
+		e.scrollbar.CancelDrag()
+	}
+	return false
 }
 
 // OnDblClick selects the word under the pointer.

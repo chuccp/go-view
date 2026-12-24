@@ -68,6 +68,7 @@ func (e *EditText) restoreSnapshot(v *View, snapshot editTextSnapshot) {
 	e.changed = true
 	e.offsetsDirty = true
 	e.linesDirty = true
+	e.lastCaret = -1
 	e.preferX = false
 	e.clearComposition(nil)
 	v.RequestLayout()
@@ -86,6 +87,9 @@ func (e *EditText) deleteSelection(v *View) bool {
 
 func (e *EditText) afterEdit(v *View) {
 	e.changed = true
+	// A local edit should bring the caret back into view even when the
+	// mouse-wheel offset was intentionally different beforehand.
+	e.lastCaret = -1
 	e.offsetsDirty = true
 	v.RequestLayout()
 	v.Invalidate()

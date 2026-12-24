@@ -25,6 +25,7 @@ func (e *EditText) MeasureContent(v *View, c Canvas, width, height MeasureSpec) 
 		if width.Mode != MeasureUnspecified && width.Size > 0 {
 			wrapWidth = width.Size
 		}
+		wrapWidth = max(wrapWidth-e.scrollbarGutter(), 1)
 		visual := e.layoutLines(c, p, e.text, wrapWidth)
 		e.lines = visual
 		e.linesDirty = false
@@ -33,6 +34,8 @@ func (e *EditText) MeasureContent(v *View, c Canvas, width, height MeasureSpec) 
 		if e.minLines > 0 {
 			desiredH = max(desiredH, float32(e.minLines)*lineHeight)
 		}
+		e.scrollLine = lineHeight
+		e.scrollHeight = desiredH
 		return Size{Width: desiredW, Height: desiredH}
 	}
 	e.updateOffsets(c, p)
@@ -58,6 +61,7 @@ func (e *EditText) DrawContent(v *View, c Canvas, bounds Rect) {
 	}
 	lineHeight := e.lineHeight(v, line)
 	if e.multiline {
+		e.scrollLine = lineHeight
 		e.drawMultiline(v, c, bounds, p, lineHeight)
 		return
 	}
@@ -183,7 +187,7 @@ func (e *EditText) drawMultiline(v *View, c Canvas, bounds Rect, p Paint, lineHe
 		render = maskedRunes(render)
 	}
 
-	width := max(bounds.Width(), 1)
+	width := max(bounds.Width()-e.scrollbarGutter(), 1)
 	lines := e.layoutLines(c, p, render, width)
 	if !e.composing {
 		e.lines = lines
@@ -193,11 +197,14 @@ func (e *EditText) drawMultiline(v *View, c Canvas, bounds Rect, p Paint, lineHe
 	caretRow := lineIndexAt(lines, caret)
 	caretX := lineOffsetX(c, p, render, lines[caretRow], caret)
 	caretY := float32(caretRow) * lineHeight
-	maxScrollY := max(0, float32(len(lines))*lineHeight-bounds.Height())
-	if caretY-e.scrollY > bounds.Height()-lineHeight {
+	e.scrollHeight = float32(len(lines)) * lineHeight
+	maxScrollY := max(0, e.scrollHeight-bounds.Height())
+	caretMoved := caret != e.lastCaret
+	e.lastCaret = caret
+	if caretMoved && caretY-e.scrollY > bounds.Height()-lineHeight {
 		e.scrollY = caretY - bounds.Height() + lineHeight
 	}
-	if caretY < e.scrollY {
+	if caretMoved && caretY < e.scrollY {
 		e.scrollY = caretY
 	}
 	e.scrollY = clampFloat(e.scrollY, 0, maxScrollY)
@@ -231,6 +238,20 @@ func (e *EditText) drawMultiline(v *View, c Canvas, bounds Rect, p Paint, lineHe
 	}
 	e.drawCaretAt(v, c, p, caretBounds)
 	e.cacheCaretAt(v, bounds, caretBounds)
+	if e.scrollbar != nil {
+		e.scrollbar.Draw(c, bounds, e.scrollY, e.scrollHeight, bounds.Height(), AxisVertical)
+	}
+}
+
+func (e *EditText) scrollbarGutter() float32 {
+	if e == nil || e.scrollbar == nil {
+		return 0
+	}
+	options := e.scrollbar.Options()
+	if !options.Visible {
+		return 0
+	}
+	return options.Width + 4
 }
 
 func (e *EditText) drawMultilineSelection(
@@ -514,7 +535,10 @@ func (e *EditText) indexAt(v *View, x, y float32) int {
 		if len(e.lines) == 0 {
 			return clampInt(e.selEnd, 0, len(e.text))
 		}
-		lineSize := e.logicalLineHeight(v)
+		lineSize := e.scrollLine
+		if lineSize <= 0 {
+			lineSize = e.logicalLineHeight(v)
+		}
 		row := 0
 		if lineSize > 0 {
 			row = int((y + e.scrollY) / lineSize)
