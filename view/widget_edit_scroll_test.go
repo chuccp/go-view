@@ -122,3 +122,57 @@ func TestEditTextMultilineScrollbarWheelAndAccurateCaret(t *testing.T) {
 		t.Fatalf("scrollbar drag moved the caret from %d to %d", cursorBefore, got)
 	}
 }
+
+func TestEditTextMultilineDrawsGlyphsAtCaretMeasurementBoundaries(t *testing.T) {
+	ctx, host := newOverlayTestContext(360, 120)
+	text := "儿童适宜性：危险模仿，ABC"
+	editor := NewEditText(ctx, text)
+	editor.SetMultiline(true)
+	editor.SetTextSize(14)
+	editor.SetSelection(0, 0)
+	host.SetContentView(editor)
+	canvas := &fakeCanvas{}
+	host.Paint(canvas)
+	if len(editor.lines) != 1 {
+		t.Fatalf("test text should occupy one line, got %d", len(editor.lines))
+	}
+	line := editor.lines[0]
+	runeCount := len([]rune(text))
+	if len(line.xs) != runeCount+1 {
+		t.Fatalf("measured character positions = %d, want %d", len(line.xs), runeCount+1)
+	}
+	var glyphDraws []drawCall
+	for _, call := range canvas.calls {
+		if call.op == "text" {
+			glyphDraws = append(glyphDraws, call)
+		}
+	}
+	if len(glyphDraws) != runeCount {
+		t.Fatalf("multiline text was not painted at measured glyph positions: got %d text draws for %d characters", len(glyphDraws), runeCount)
+	}
+	for index, call := range glyphDraws {
+		if call.text != string([]rune(text)[index:index+1]) {
+			t.Fatalf("glyph draw %d = %q, want rune %q", index, call.text, string([]rune(text)[index]))
+		}
+		if call.rect.Left != line.xs[index] {
+			t.Fatalf("glyph %q drawn at x=%.2f, caret measurement boundary x=%.2f", call.text, call.rect.Left, line.xs[index])
+		}
+	}
+	boundary := 6 // the character 危, immediately after the punctuation mark.
+	editor.HandleMouseDown(editor.View, &Event{
+		Type: EventMouseDown, Button: MouseLeft, OffsetX: line.xs[boundary], OffsetY: editor.scrollLine / 2,
+	})
+	editor.HandleMouseUp(editor.View, &Event{Type: EventMouseUp, Button: MouseLeft})
+	if got := editor.CaretPosition(); got != boundary {
+		t.Fatalf("click at measured boundary %d produced caret %d", boundary, got)
+	}
+	host.Paint(canvas)
+	caret, ok := editor.CaretRectInWindow()
+	if !ok {
+		t.Fatal("caret rectangle was not cached after paint")
+	}
+	wantCaretX := editor.View.BoundsInWindow().Left + editor.View.padding.Left + line.xs[boundary]
+	if diff := caret.Left - wantCaretX; diff < -0.5 || diff > 0.5 {
+		t.Fatalf("caret drawn at x=%.2f but hit-test boundary is x=%.2f", caret.Left, wantCaretX)
+	}
+}

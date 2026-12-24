@@ -226,7 +226,7 @@ func (e *EditText) drawMultiline(v *View, c Canvas, bounds Rect, p Paint, lineHe
 				continue
 			}
 			y := bounds.Top + float32(i)*lineHeight - e.scrollY + lineHeight*0.8
-			c.DrawText(string(render[item.start:item.end]), 0, y, p)
+			e.drawMeasuredLine(c, p, render, item, y)
 		}
 	}
 
@@ -240,6 +240,28 @@ func (e *EditText) drawMultiline(v *View, c Canvas, bounds Rect, p Paint, lineHe
 	e.cacheCaretAt(v, bounds, caretBounds)
 	if e.scrollbar != nil {
 		e.scrollbar.Draw(c, bounds, e.scrollY, e.scrollHeight, bounds.Height(), AxisVertical)
+	}
+}
+
+// drawMeasuredLine paints each grapheme at the same measured advance positions
+// that lineOffsetX/indexAtX use for the caret, selection and composition
+// underline. Drawing a CJK line as one DirectWrite layout can shape glyphs at
+// positions that differ from GDI prefix measurements; drawing it as one run
+// then leaves the caret visibly inside a glyph. Using the measured positions
+// for both paint and hit testing keeps the caret on the actual character
+// boundary, as standard text editors do with a shared text layout.
+func (e *EditText) drawMeasuredLine(c Canvas, p Paint, render []rune, line editTextLine, y float32) {
+	if e == nil || c == nil || line.start < 0 || line.end > len(render) {
+		return
+	}
+	position := line.start
+	for _, cluster := range TextClusters(string(render[line.start:line.end])) {
+		index := position - line.start
+		if index >= len(line.xs) {
+			break
+		}
+		c.DrawText(cluster, line.xs[index], y, p)
+		position += len([]rune(cluster))
 	}
 }
 
