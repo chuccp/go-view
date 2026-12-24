@@ -1,8 +1,5 @@
 # go-view
 
-> 命名提案：**Glim**（`github.com/chuccp/glim`）。这是后续品牌与模块重命名目标；
-> 当前代码和导入路径仍使用 `go-view` / `goview`，待正式改名时统一迁移。
-
 `go-view` 是一个纯 Go、无 cgo 的跨平台桌面 UI 框架。它采用 retained-mode View
 模型，并提供 Application、Window、Context、Worker、Adapter 和资源系统。
 
