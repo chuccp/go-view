@@ -264,6 +264,9 @@ func (v *View) layout(bounds Rect) {
 		l.LayoutContent(v, Rect{Right: s.Width, Bottom: s.Height})
 	}
 	v.layoutPositionedDescendants()
+	if v.parentView() == nil {
+		syncNativeFrameDescendants(v)
+	}
 	v.layoutDirty = false
 	v.layoutSelfDirty = false
 	v.layoutSubtreeDirty = false

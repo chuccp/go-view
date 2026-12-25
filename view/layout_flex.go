@@ -370,22 +370,15 @@ func (f *FlexLayout) resolveLine(
 		return
 	}
 	gapTotal := f.mainGap() * float32(len(line.items)-1)
-	var base, growTotal, scaledShrinkTotal float32
+	var base float32
 	for _, item := range line.items {
 		base += item.baseMain + item.mainMargin
-		growTotal += item.grow
-		scaledShrinkTotal += max(0, item.shrink) * item.baseMain
 	}
 	free := mainLimit - gapTotal - base
-	for _, item := range line.items {
-		main := item.baseMain
-		if free > 0 && growTotal > 0 {
-			main += free * item.grow / growTotal
-		} else if free < 0 && scaledShrinkTotal > 0 {
-			reduction := (-free) * max(0, item.shrink) * item.baseMain / scaledShrinkTotal
-			main = max(0, main-reduction)
-		}
-		f.remeasureMain(item.view, c, main, crossLimit)
+	sizes := f.resolveFlexibleMainSizes(line.items, c, free, crossLimit)
+	line.cross = 0
+	for i, item := range line.items {
+		f.remeasureMain(item.view, c, sizes[i], crossLimit)
 		line.cross = max(line.cross, flexCrossSize(item.view, f.isRow())+item.crossMargin)
 	}
 	if fillCross && len(line.items) > 0 {
@@ -403,9 +396,143 @@ func (f *FlexLayout) resolveLine(
 		if i > 0 {
 			used += f.mainGap()
 		}
-		used += flexMainSize(item.view, f.isRow()) + item.mainMargin
+		used += sizes[i] + item.mainMargin
 	}
 	line.main = used
+}
+
+// resolveFlexibleMainSizes implements the CSS flexbox grow/shrink loop with
+// min/max constraints. The previous one-pass formula could assign 150 DIP to a
+// max-width:120 item (the View clamped back to 120) while still giving the
+// other grow item only half of the remaining space, leaving a gap. Conversely,
+// shrinking below min-width made the real children wider than their allocated
+// boxes and overflow the line. Here an item that hits its View min/max size is
+// frozen at the measured constrained size and the remaining free space is
+// redistributed among the still-flexible siblings.
+func (f *FlexLayout) resolveFlexibleMainSizes(
+	items []*flexItemLayout,
+	c Canvas,
+	free, crossLimit float32,
+) []float32 {
+	const epsilon float32 = 0.05
+	row := f.isRow()
+	sizes := make([]float32, len(items))
+	proposed := make([]float32, len(items))
+	frozen := make([]bool, len(items))
+	floorClamped := make([]bool, len(items))
+	for i, item := range items {
+		sizes[i] = item.baseMain
+	}
+	if len(items) == 0 || absFloat32(free) <= epsilon {
+		return sizes
+	}
+	growing := free > 0
+	// Every pass freezes at least one constrained item, so len(items)+1
+	// iterations are sufficient; the extra pass handles rounding.
+	for pass := 0; pass < len(items)+2; pass++ {
+		var factorTotal float32
+		for i, item := range items {
+			if frozen[i] {
+				continue
+			}
+			if growing {
+				if item.grow > 0 {
+					factorTotal += item.grow
+				}
+			} else if item.shrink > 0 {
+				factorTotal += item.shrink * item.baseMain
+			}
+		}
+		if factorTotal <= 0 {
+			break
+		}
+		// Grow uses the original flex base sizes both for free-space math and
+		// for factor weights. Shrink uses scaled flex-shrink factors.
+		used := f.mainGap() * float32(len(items)-1)
+		for i, item := range items {
+			if frozen[i] {
+				used += sizes[i] + item.mainMargin
+			} else {
+				used += item.baseMain + item.mainMargin
+			}
+		}
+		// Recover the line's main-axis limit from the entry free space. After
+		// an item freezes at its min/max, this remaining space is smaller (for
+		// grow) or more negative (for shrink) and must be redistributed.
+		mainLimit := free
+		for _, item := range items {
+			mainLimit += item.baseMain + item.mainMargin
+		}
+		mainLimit += f.mainGap() * float32(len(items)-1)
+		remaining := mainLimit - used
+		if absFloat32(remaining) <= epsilon {
+			break
+		}
+		for i, item := range items {
+			proposed[i] = item.baseMain
+			floorClamped[i] = false
+			if frozen[i] {
+				proposed[i] = sizes[i]
+				continue
+			}
+			if growing {
+				if item.grow > 0 {
+					proposed[i] = item.baseMain + remaining*item.grow/factorTotal
+				}
+			} else if item.shrink > 0 {
+				raw := item.baseMain + remaining*(item.shrink*item.baseMain)/factorTotal
+				if raw < 0 {
+					// A zero-size floor is a CSS min-width constraint too.
+					// Freeze this item at zero and redistribute its remaining
+					// deficit instead of stopping with unused space.
+					raw = 0
+					floorClamped[i] = true
+				}
+				proposed[i] = raw
+			}
+		}
+		clamped := false
+		for i, item := range items {
+			if frozen[i] {
+				continue
+			}
+			// Non-participating items (grow/shrink disabled) keep their base
+			// measurement; only remeasure participating candidates.
+			if proposed[i] == item.baseMain {
+				continue
+			}
+			f.remeasureMain(item.view, c, proposed[i], crossLimit)
+			actual := flexMainSize(item.view, row)
+			if floorClamped[i] || absFloat32(actual-proposed[i]) > epsilon {
+				sizes[i] = actual
+				frozen[i] = true
+				clamped = true
+			}
+		}
+		if !clamped {
+			for i := range items {
+				if frozen[i] {
+					continue
+				}
+				if proposed[i] == items[i].baseMain {
+					sizes[i] = items[i].baseMain
+					continue
+				}
+				// The candidate was just remeasured and accepted without a
+				// clamp; read the exact measured value below in final pass.
+				sizes[i] = proposed[i]
+			}
+			break
+		}
+	}
+	return sizes
+}
+
+func absFloat32(value float32) float32 {
+	if value < 0 {
+		return -value
+	}
+	return value
 }
 
 func (f *FlexLayout) stretchLines(lines []flexLine, c Canvas, crossLimit float32) {

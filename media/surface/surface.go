@@ -25,6 +25,15 @@ type SurfaceHandler interface {
 	SurfaceDetached(Surface)
 }
 
+// SurfaceOverlayHandler is an optional backend extension used by View to keep
+// ordinary components visible when they are painted above a native surface.
+// Rectangles are absolute window-client DIPs and are discovered automatically
+// from the retained view tree; applications never pass overlay rectangles. A
+// backend without native region support may ignore this callback.
+type SurfaceOverlayHandler interface {
+	SetSurfaceOverlays(Surface, []Rect)
+}
+
 // Surface is a video display target. view.SurfaceView is the standard
 // implementation.
 type Surface interface {

@@ -30,6 +30,30 @@ type NativeViewBase struct {
 	windowVisible bool
 }
 
+// syncNativeFrameDescendants repositions native child windows after layout.
+// Descendants of a scrolling container can move without their own bounds
+// changing; native surfaces must still follow the new window coordinates and
+// their clipped visible rectangle. SurfaceView also uses this pass to refresh
+// the ordinary controls that are painted above it.
+func syncNativeFrameDescendants(root *View) {
+	if root == nil {
+		return
+	}
+	var walk func(*View)
+	walk = func(node *View) {
+		for _, child := range node.children {
+			if child == nil {
+				continue
+			}
+			if syncer, ok := child.content.(interface{ syncFrame() }); ok {
+				syncer.syncFrame()
+			}
+			walk(child)
+		}
+	}
+	walk(root)
+}
+
 func (*NativeViewBase) isNativeSurfaceContent() {}
 
 func hasNativeSurfaceContent(content any) bool {

@@ -22,6 +22,10 @@ Application
 - State 依赖图、布局作用域、场景缓存预算和 FrameTelemetry。
 - Window、导航、生命周期、窗口状态持久化和多根窗口。
 - Linear、Frame、Flex、Grid、Scroll、Table、Tree、VirtualList 等布局与控件。
+  FlexLayout 接近 CSS Flexbox，支持 wrap、gap、grow/shrink/basis、align-self，并在
+  flex 分配时按 min/max 约束冻结和重分配空间，适合自动换行的响应式工具栏和表单。
+- SurfaceView 类似 HTML video 的原生替换元素：其后声明的普通组件自动绘制并命中在视频上方，
+  无需手动指定挖孔区域；Windows Media Foundation 后端自动完成裁剪，滚动时同步原生窗口位置。
 - 动态页签、可扩展树、稳定 Row ID 表格和 CodeEditor 补全协议。
 - 原生菜单、托盘、文件对话框、通知、剪贴板、电源和全局快捷键。
 - 音频、视频、媒体探测、关键帧与资源提取。

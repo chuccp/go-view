@@ -37,17 +37,18 @@ type VideoPlayer struct {
 	host mediaSurface.Host
 	id   uint64
 
-	surface        mediaSurface.Surface
-	surfaceRect    mediaSurface.Rect
-	surfaceVisible bool
-	source         string
-	volume         float32
-	muted          bool
-	rate           float32
-	aspect         AspectMode
-	closed         bool
-	revision       uint64
-	events         *playbackEventHub
+	surface         mediaSurface.Surface
+	surfaceRect     mediaSurface.Rect
+	surfaceVisible  bool
+	surfaceOverlays []mediaSurface.Rect
+	source          string
+	volume          float32
+	muted           bool
+	rate            float32
+	aspect          AspectMode
+	closed          bool
+	revision        uint64
+	events          *playbackEventHub
 
 	stateObserved    bool
 	lastState        PlaybackState
@@ -117,6 +118,7 @@ func (p *VideoPlayer) UnbindSurface() {
 	p.surface = nil
 	p.surfaceRect = mediaSurface.Rect{}
 	p.surfaceVisible = false
+	p.surfaceOverlays = nil
 	surface.ClearSurfaceHandler(p)
 	_ = p.sync(nil)
 }
@@ -145,6 +147,17 @@ func (p *VideoPlayer) SurfaceDetached(surface mediaSurface.Surface) {
 	}
 	p.surfaceRect = mediaSurface.Rect{}
 	p.surfaceVisible = false
+	_ = p.sync(nil)
+}
+
+// SetSurfaceOverlays implements mediaSurface.SurfaceOverlayHandler. The
+// view system discovers components painted above the video and passes their
+// window-client rectangles so a native backend can clip the surface underneath.
+func (p *VideoPlayer) SetSurfaceOverlays(surface mediaSurface.Surface, rects []mediaSurface.Rect) {
+	if p == nil || p.closed || surface == nil || surface != p.surface {
+		return
+	}
+	p.surfaceOverlays = append(p.surfaceOverlays[:0], rects...)
 	_ = p.sync(nil)
 }
 
@@ -382,6 +395,7 @@ func (p *VideoPlayer) sync(props map[string]any) error {
 		props = make(map[string]any)
 	}
 	props["_revision"] = p.revision
+	props["_surface_overlays"] = append([]mediaSurface.Rect(nil), p.surfaceOverlays...)
 	if !host.Update(
 		p.id,
 		"video",

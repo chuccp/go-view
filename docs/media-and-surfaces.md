@@ -118,6 +118,25 @@ View layout
 
 Surface 被裁剪、隐藏或移出窗口时会同步隐藏，避免原生视图漂浮在错误位置。
 
+## 在原生视频上叠加普通控件（类似 HTML video）
+
+`SurfaceView` 在绘制顺序中像一个普通的 replaced element：按子节点声明顺序，**在它之后绘制的任何可见普通组件都自动盖在视频上方**，不需要 `SetOverlayRects` 或手写控件矩形。视频不会吃掉上层组件的点击。
+
+```go
+playerCard.AddView(surfaceView, view.LayoutParams{Width: view.MatchParent, Height: view.MatchParent})
+
+// 普通按钮声明在 video 之后，自动显示在视频画面之上并可点击。
+playPause := material.NewButton(ctx, "暂停", material.Filled)
+playerCard.AddView(playPause, view.LayoutParams{
+    Width: 98, Height: 38, Gravity: view.GravityLeft | view.GravityBottom,
+    Margins: view.Insets{Left: 13, Bottom: 11},
+})
+```
+
+实现上，原生表面同步时由 View 树自动找出绘制顺序在它之后且与它相交的可见内容组件（Button、Text、Image、Icon、有绘制内容的容器等），并把这些窗口坐标区域交给可选的 `media/surface.SurfaceOverlayHandler`。随后原生后端在视频窗口上裁掉这些区域；该接口属于 Backend 内部能力，应用代码不传任何矩形。只有透明布局容器不会形成遮挡；其可见子组件仍会。组件隐藏、出现、调整位置、滚动离开/进入视口时会随布局重新计算。Windows 的 Media Foundation 后端用 `SetWindowRgn` 完成裁剪，无原生 region 支持的后端可忽略该提示。
+
+该能力同样覆盖位于 `ScrollView` 中的多个 `SurfaceView`：滚动时框架会重新同步每个原生视频的裁剪窗口坐标与可见区域，避免旧画面停在原位盖住上方组件。
+
 ## Surface 截图
 
 ```go

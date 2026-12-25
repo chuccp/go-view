@@ -16,6 +16,7 @@ import (
 	"unsafe"
 
 	"github.com/chuccp/go-view/internal/system"
+	mediaSurface "github.com/chuccp/go-view/media/surface"
 	"github.com/chuccp/go-view/view"
 	"github.com/ebitengine/purego"
 )
@@ -65,6 +66,8 @@ const (
 	videoAspectStretch
 )
 
+const rgnDiff = 4
+
 var (
 	mfplatDLL = syscall.NewLazyDLL("mfplat.dll")
 	mfplayDLL = syscall.NewLazyDLL("mfplay.dll")
@@ -80,12 +83,13 @@ type mfVideoSurface struct {
 	hwnd   uintptr
 	player uintptr
 
-	rect    view.Rect
-	visible bool
-	ready   atomic.Bool
-	failed  atomic.Bool
-	source  string
-	aspect  videoAspectMode
+	rect         view.Rect
+	visible      bool
+	ready        atomic.Bool
+	failed       atomic.Bool
+	source       string
+	aspect       videoAspectMode
+	overlayRects []mediaSurface.Rect
 
 	queuedRevision  uint64
 	appliedRevision uint64
@@ -270,6 +274,10 @@ func (s *mfVideoSurface) applyProps(props map[string]any) {
 	}
 	if autoplay {
 		comCall(s.player, mfPlayerPlay)
+	}
+	if value, ok := props["_surface_overlays"].([]mediaSurface.Rect); ok {
+		s.overlayRects = append([]mediaSurface.Rect(nil), value...)
+		s.applyWindowRegion()
 	}
 	comCall(s.player, mfPlayerUpdateVideo)
 }
@@ -514,6 +522,7 @@ func (s *mfVideoSurface) applyFrame() {
 		uintptr(height),
 		swpNoZOrder|swpNoActivate,
 	)
+	s.applyWindowRegion()
 	s.applyAspect()
 	if s.ready.Load() && s.visible && width > 0 && height > 0 && !s.destroyed.Load() {
 		procShowWindow.Call(s.hwnd, swShow)
@@ -523,6 +532,56 @@ func (s *mfVideoSurface) applyFrame() {
 		return
 	}
 	procShowWindow.Call(s.hwnd, swHide)
+}
+
+// applyWindowRegion limits the native video child window to its rectangle
+// minus the requested overlay holes. The parent Go-UI window then paints the
+// regular control in the hole, which also receives pointer input normally.
+func (s *mfVideoSurface) applyWindowRegion() {
+	if s == nil || s.hwnd == 0 {
+		return
+	}
+	if len(s.overlayRects) == 0 {
+		procSetWindowRgn.Call(s.hwnd, 0, 1)
+		return
+	}
+	scale := float64(s.owner.dpi()) / 96
+	width := int32(math.Round(float64(s.rect.Width()) * scale))
+	height := int32(math.Round(float64(s.rect.Height()) * scale))
+	if width < 1 {
+		width = 1
+	}
+	if height < 1 {
+		height = 1
+	}
+	region, _, _ := procCreateRectRgn.Call(0, 0, uintptr(width), uintptr(height))
+	if region == 0 {
+		return
+	}
+	for _, rect := range s.overlayRects {
+		// Overlay rectangles are absolute window-client coordinates; the child
+		// window region uses coordinates local to the clipped video rectangle.
+		left := int32(math.Round(float64(rect.Left-s.rect.Left) * scale))
+		top := int32(math.Round(float64(rect.Top-s.rect.Top) * scale))
+		right := int32(math.Round(float64(rect.Right-s.rect.Left) * scale))
+		bottom := int32(math.Round(float64(rect.Bottom-s.rect.Top) * scale))
+		left = max(left, 0)
+		top = max(top, 0)
+		right = min(right, width)
+		bottom = min(bottom, height)
+		if right <= left || bottom <= top {
+			continue
+		}
+		hole, _, _ := procCreateRectRgn.Call(uintptr(left), uintptr(top), uintptr(right), uintptr(bottom))
+		if hole == 0 {
+			continue
+		}
+		procCombineRgn.Call(region, region, hole, rgnDiff)
+		procDeleteObject.Call(hole)
+	}
+	if result, _, _ := procSetWindowRgn.Call(s.hwnd, region, 1); result == 0 {
+		procDeleteObject.Call(region)
+	}
 }
 
 type mfVideoSize struct {

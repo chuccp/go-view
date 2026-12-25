@@ -399,6 +399,7 @@ func (s *ScrollView) LayoutContent(v *View, bounds Rect) {
 		Bottom: y + child.measuredH,
 	})
 	s.layoutClampedDescendants(bounds)
+	syncNativeFrameDescendants(s.View)
 }
 
 // DrawOverlay implements OverlayDrawer, painting the scrollbar above content.

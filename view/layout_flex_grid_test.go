@@ -65,6 +65,77 @@ func TestFlexLayoutShrinkAndWrapJustify(t *testing.T) {
 	}
 }
 
+func TestFlexLayoutGrowRedistributesAfterMaxWidthClamp(t *testing.T) {
+	ctx := &testContext{}
+	root, _ := newTestRoot(ctx, 300, 60)
+	flex := NewFlexLayout(ctx)
+	first := NewTextView(ctx, "first")
+	first.SetSize(100, 20)
+	first.SetMaximumWidth(120)
+	first.SetFlex(1, 1, FlexBasisAuto)
+	second := NewTextView(ctx, "second")
+	second.SetSize(100, 20)
+	second.SetFlex(1, 1, FlexBasisAuto)
+	flex.AddView(first)
+	flex.AddView(second)
+	root.SetContent(flex)
+	root.Process()
+
+	if !near(first.GetWidth(), 120) || !near(second.GetWidth(), 180) {
+		t.Fatalf("constrained grow widths = %v/%v, want 120/180", first.GetWidth(), second.GetWidth())
+	}
+	if !near(second.bounds.Left, 120) || !near(second.bounds.Right, 300) {
+		t.Fatalf("redistributed grow bounds = %+v", second.bounds)
+	}
+}
+
+func TestFlexLayoutShrinkStopsAtMinWidthAndRedistributes(t *testing.T) {
+	ctx := &testContext{}
+	root, _ := newTestRoot(ctx, 200, 60)
+	flex := NewFlexLayout(ctx)
+	first := NewTextView(ctx, "first")
+	first.SetSize(150, 20)
+	first.SetMinimumWidth(120)
+	first.SetFlex(0, 1, FlexBasisAuto)
+	second := NewTextView(ctx, "second")
+	second.SetSize(150, 20)
+	second.SetFlex(0, 1, FlexBasisAuto)
+	flex.AddView(first)
+	flex.AddView(second)
+	root.SetContent(flex)
+	root.Process()
+
+	if !near(first.GetWidth(), 120) || !near(second.GetWidth(), 80) {
+		t.Fatalf("constrained shrink widths = %v/%v, want 120/80", first.GetWidth(), second.GetWidth())
+	}
+	if !near(second.bounds.Left, 120) || !near(second.bounds.Right, 200) {
+		t.Fatalf("redistributed shrink bounds = %+v", second.bounds)
+	}
+}
+
+func TestFlexLayoutShrinkFreezesAtZeroFloorAndRedistributes(t *testing.T) {
+	ctx := &testContext{}
+	root, _ := newTestRoot(ctx, 100, 60)
+	flex := NewFlexLayout(ctx)
+	first := NewTextView(ctx, "first")
+	first.SetSize(50, 20)
+	first.SetFlex(0, 10, FlexBasisAuto)
+	second := NewTextView(ctx, "second")
+	second.SetSize(200, 20)
+	second.SetFlex(0, 1, FlexBasisAuto)
+	flex.AddView(first)
+	flex.AddView(second)
+	root.SetContent(flex)
+	root.Process()
+
+	if !near(first.GetWidth(), 0) || !near(second.GetWidth(), 100) {
+		t.Fatalf("zero-floor shrink widths = %v/%v, want 0/100", first.GetWidth(), second.GetWidth())
+	}
+	if !near(second.bounds.Left, 0) || !near(second.bounds.Right, 100) {
+		t.Fatalf("zero-floor redistributed bounds = %+v", second.bounds)
+	}
+}
+
 func TestFlexLayoutAlignSelfStretch(t *testing.T) {
 	ctx := &testContext{}
 	root, _ := newTestRoot(ctx, 100, 60)

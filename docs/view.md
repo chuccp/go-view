@@ -74,7 +74,10 @@ root.AddView(content, view.LayoutParams{
 
 ### FlexLayout
 
-支持行、列、换行、主轴和交叉轴对齐。
+提供接近 CSS Flexbox 的布局模型：行/列方向、换行、主轴分布、交叉轴对齐、`gap`、
+`order`、`flex-grow`、`flex-shrink`、`flex-basis` 和 `align-self`。子项通过
+`LayoutParams.Flex` 或 `SetFlex` 配置，尺寸可以使用 `SetWidth`、`SetMinimumWidth`、
+`SetMaximumWidth` 及对应的 Height 变体。
 
 ```go
 root := view.NewFlexLayout(ctx).
@@ -82,7 +85,26 @@ root := view.NewFlexLayout(ctx).
 	SetJustifyContent(view.JustifySpaceBetween).
 	SetAlignItems(view.Center).
 	SetGap(16)
+
+toolbar := view.NewFlexLayout(ctx).
+	SetDirection(view.FlexRow).
+	SetWrap(view.FlexWrapOn).       // 宽度不足时自动换行，不叠在一起
+	SetAlignItems(view.Center).
+	SetColumnGap(12)
+toolbar.AddView(title, view.LayoutParams{
+	Flex: view.FlexItemParams(1, 1, 320), // grow / shrink / basis
+})
+toolbar.AddView(actions, view.LayoutParams{
+	Flex: view.FlexItemParams(0, 0, view.FlexBasisAuto),
+})
 ```
+
+`FlexWrapOn` 按每项的假设主轴尺寸分行，行内再分配增长/收缩空间；增长到
+`MaxWidth`（或 `MaxHeight`）后冻结该项并把余量分给其它可增长项，收缩到
+`MinWidth`（或 `MinHeight`）后停止收缩并把剩余缺口分给其它可收缩项。这避免了
+“测量宽度与实际约束宽度不一致”造成的重叠或意外留白。固定操作的控件可使用
+`Shrink:0`，可伸缩的标题/进度区使用正 `Grow` 和显式 `Basis`，容器高度由换行后的
+实际内容测量，不要给可换行容器写死单行高度。
 
 ### GridLayout
 

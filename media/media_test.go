@@ -184,6 +184,27 @@ func TestVideoPlayerBindsAndUnbindsSurface(t *testing.T) {
 	}
 }
 
+func TestVideoPlayerForwardsSurfaceOverlayRects(t *testing.T) {
+	ctx := &mediaTestContext{}
+	video := newVideoPlayer(ctx)
+	defer video.Close()
+	surface := &mediaTestSurface{ctx: ctx}
+	if err := video.BindSurface(surface); err != nil {
+		t.Fatal(err)
+	}
+	hole := mediaSurface.Rect{Left: 13, Top: 151, Right: 111, Bottom: 189}
+	video.SetSurfaceOverlays(surface, []mediaSurface.Rect{hole})
+	got, ok := ctx.props["_surface_overlays"].([]mediaSurface.Rect)
+	if !ok || len(got) != 1 || got[0] != hole {
+		t.Fatalf("surface overlay props = %#v", ctx.props["_surface_overlays"])
+	}
+	video.SetSurfaceOverlays(surface, nil)
+	got, ok = ctx.props["_surface_overlays"].([]mediaSurface.Rect)
+	if !ok || len(got) != 0 {
+		t.Fatalf("cleared surface overlay props = %#v", ctx.props["_surface_overlays"])
+	}
+}
+
 func TestVideoPlayerStatusAndSurfaceCapture(t *testing.T) {
 	ctx := &mediaTestContext{
 		statusOK: true,
