@@ -120,7 +120,7 @@ Surface 被裁剪、隐藏或移出窗口时会同步隐藏，避免原生视图
 
 ## 在原生视频上叠加普通控件（类似 HTML video）
 
-`SurfaceView` 在绘制顺序中像一个普通的 replaced element：按子节点声明顺序，**在它之后绘制的任何可见普通组件都自动盖在视频上方**，不需要 `SetOverlayRects` 或手写控件矩形。视频不会吃掉上层组件的点击。
+`SurfaceView` 在绘制顺序中像一个普通的 replaced element：按子节点声明顺序，**在它之后绘制的任何可见普通组件都自动盖在视频上方**，不需要传入任何挖孔区域或手写控件矩形。视频不会吃掉上层组件的点击。
 
 ```go
 playerCard.AddView(surfaceView, view.LayoutParams{Width: view.MatchParent, Height: view.MatchParent})

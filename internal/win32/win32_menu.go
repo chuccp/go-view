@@ -119,7 +119,7 @@ func (p *Platform) handleTrayMessage(hwnd uintptr, event uint32) {
 	if event != wmLButtonUp && event != wmRButtonUp && event != wmContextMenu {
 		return
 	}
-	menu := buildWin32Menu(p.tray.Items)
+	menu := buildWin32PopupMenu(p.tray.Items)
 	if menu == 0 {
 		return
 	}
@@ -131,7 +131,11 @@ func (p *Platform) handleTrayMessage(hwnd uintptr, event uint32) {
 	procSetForegroundWindow.Call(hwnd)
 	command, _, _ := procTrackPopupMenu.Call(
 		menu,
-		tpmRightButton|tpmReturnCmd,
+		// Anchor the popup to the cursor's bottom-right edge and keep it inside
+		// the desktop work area. Without this, a tray icon near the taskbar
+		// corner can open its menu partly off-screen, hiding lower items such
+		// as 退出程序 behind the screen edge.
+		tpmRightButton|tpmReturnCmd|tpmRightAlign|tpmBottomAlign|tpmWorkArea,
 		uintptr(int32(cursor.x)),
 		uintptr(int32(cursor.y)),
 		0,
@@ -165,7 +169,24 @@ func (p *Platform) applyMenu(hwnd uintptr) {
 }
 
 func buildWin32Menu(items []system.MenuItem) uintptr {
-	menu, _, _ := procCreateMenu.Call()
+	return buildWin32MenuWithKind(items, false)
+}
+
+// Tray and context menus must be real popup menus. A menu bar created with
+// CreateMenu can be tracked by Win32 but renders as an empty sliver on some
+// Windows versions (notably with Chinese labels); CreatePopupMenu gives the
+// popup its normal sizing and text metrics.
+func buildWin32PopupMenu(items []system.MenuItem) uintptr {
+	return buildWin32MenuWithKind(items, true)
+}
+
+func buildWin32MenuWithKind(items []system.MenuItem, popup bool) uintptr {
+	var menu uintptr
+	if popup {
+		menu, _, _ = procCreatePopupMenu.Call()
+	} else {
+		menu, _, _ = procCreateMenu.Call()
+	}
 	if menu == 0 {
 		return 0
 	}

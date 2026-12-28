@@ -20,7 +20,7 @@ func (w *win32Window) PopupContextMenu(
 	if w == nil || w.hwnd == 0 {
 		return false
 	}
-	menu := buildWin32Menu(items)
+	menu := buildWin32PopupMenu(items)
 	if menu == 0 {
 		return false
 	}

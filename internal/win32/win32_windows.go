@@ -123,6 +123,9 @@ const (
 	nifTip                   = 0x00000004
 	tpmRightButton           = 0x0002
 	tpmReturnCmd             = 0x0100
+	tpmRightAlign            = 0x0008
+	tpmBottomAlign           = 0x0020
+	tpmWorkArea              = 0x10000
 )
 
 var (
