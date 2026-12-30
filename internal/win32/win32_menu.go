@@ -108,6 +108,10 @@ func (p *Platform) removeTray() {
 }
 
 func (p *Platform) handleTrayMessage(hwnd uintptr, event uint32) {
+	if p != nil && event == ninBalloonUserClick {
+		p.dispatchNotificationClick()
+		return
+	}
 	if p == nil || p.tray == nil || p.trayHandler == nil || hwnd == 0 {
 		return
 	}

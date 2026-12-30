@@ -280,32 +280,36 @@ var (
 
 // Platform owns the Win32 message loop for one application.
 type Platform struct {
-	threadID       uint32
-	closed         bool
-	running        bool
-	quitRequested  bool
-	menu           []system.MenuItem
-	menuHandler    func(int)
-	menuHandles    map[uintptr]uintptr
-	accelTable     uintptr
-	tray           *system.Tray
-	trayHandler    func(int)
-	trayHwnd       uintptr
-	trayAdded      bool
-	powerHandler   func(system.PowerEvent)
-	powerMu        sync.Mutex
-	awakeSystem    int
-	awakeDisplay   int
-	shortcutMu     sync.Mutex
-	shortcuts      map[string]shortcutRegistration
-	activeHwnd     uintptr
-	shortcutHwnd   uintptr
-	nextShortcutID int
+	threadID           uint32
+	closed             bool
+	running            bool
+	quitRequested      bool
+	menu               []system.MenuItem
+	menuHandler        func(int)
+	menuHandles        map[uintptr]uintptr
+	accelTable         uintptr
+	tray               *system.Tray
+	trayHandler        func(int)
+	trayHwnd           uintptr
+	trayAdded          bool
+	powerHandler       func(system.PowerEvent)
+	powerMu            sync.Mutex
+	awakeSystem        int
+	awakeDisplay       int
+	shortcutMu         sync.Mutex
+	shortcuts          map[string]shortcutRegistration
+	activeHwnd         uintptr
+	shortcutHwnd       uintptr
+	nextShortcutID     int
+	notificationMu     sync.Mutex
+	notificationLastID string
+	notificationClick  func(string)
 }
 
 var (
-	_ system.MenuBackend = (*Platform)(nil)
-	_ system.TrayBackend = (*Platform)(nil)
+	_ system.MenuBackend         = (*Platform)(nil)
+	_ system.TrayBackend         = (*Platform)(nil)
+	_ system.NotificationBackend = (*Platform)(nil)
 )
 
 type win32Window struct {
