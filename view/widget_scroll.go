@@ -72,6 +72,14 @@ func NewScrollView(ctx Context) *ScrollView {
 			return
 		}
 		s.RequestLayout()
+		// A scroll moves every descendant without changing this viewport's
+		// bounds. Partial damage can then leave stale fragments at the old
+		// offsets (visible as duplicated/misaligned cards, especially on the
+		// software renderer). Scrolling is already a full-viewport change;
+		// repaint the entire frame so old and new positions cannot mix.
+		if root := s.View.root; root != nil {
+			root.markFullDirty()
+		}
 		s.Invalidate()
 	})
 	return s
