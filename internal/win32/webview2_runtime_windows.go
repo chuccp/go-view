@@ -72,6 +72,21 @@ func webView2Runtime() (string, bool, error) {
 	return webView2RuntimeFromRegistry(regString)
 }
 
+// WebView2SystemRuntimeClient returns the installed Microsoft Edge WebView2
+// Runtime's client DLL and whether it came from a fixed-version runtime folder.
+// It never extracts or loads a bundled loader DLL.
+func WebView2SystemRuntimeClient() (string, bool, error) {
+	dir, fixed, err := webView2Runtime()
+	if err != nil {
+		return "", false, err
+	}
+	client := webView2ClientDLLPath(dir)
+	if client == "" {
+		return "", false, webView2ErrNotInstalled
+	}
+	return client, fixed, nil
+}
+
 func webView2RuntimeFromRegistry(read func(machine bool, path, name string) string) (string, bool, error) {
 	stale := ""
 	for _, channel := range webView2Channels {

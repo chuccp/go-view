@@ -1,3 +1,5 @@
-This directory contains the embedded WebView2Loader SDK files, as well as the code for loading the WebView2Loader.
+# WebView2 runtime loader
 
-The WebView2 SDK is redistributed under the 3-Clause BSD License. A copy of the license is included in the sdk folder.
+This package resolves and calls the Microsoft Edge WebView2 Runtime client already installed on the system. It does not embed, extract, or load a bundled `WebView2Loader.dll`.
+
+Applications still require the Microsoft Edge WebView2 Runtime. A fixed-version runtime can be selected with `WEBVIEW2_BROWSER_EXECUTABLE_FOLDER`.

@@ -170,8 +170,20 @@ func (e *Chromium) Close() {
 	e.environment = nil
 }
 
-func (e *Chromium) QueryInterface(_, _ uintptr) uintptr {
+func (e *Chromium) QueryInterface(_, object uintptr) uintptr {
+	if object != 0 && e.envCompleted != nil {
+		// All generated completion-handler wrappers have the same IUnknown +
+		// single Invoke layout. Return a real COM wrapper pointer, not the
+		// embedded Go implementation pointer. The installed runtime's direct
+		// environment entry point queries this interface before invoking it.
+		*(*uintptr)(comPointerFromUintptr(object)) = uintptr(unsafe.Pointer(e.envCompleted))
+		e.AddRef()
+	}
 	return 0
+}
+
+func comPointerFromUintptr(value uintptr) unsafe.Pointer {
+	return *(*unsafe.Pointer)(unsafe.Pointer(&value))
 }
 
 func (e *Chromium) AddRef() uintptr {
