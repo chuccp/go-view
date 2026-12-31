@@ -17,6 +17,23 @@ const (
 	ninBalloonUserClick = 0x0405
 )
 
+// flashTaskbarButton draws attention the same way QQ does for a received
+// message: the taskbar button (and caption when not minimized) flashes until
+// the user brings this application to the foreground.
+func flashTaskbarButton(hwnd uintptr) {
+	if hwnd == 0 {
+		return
+	}
+	info := flashInfo{
+		size: uint32(unsafe.Sizeof(flashInfo{})),
+		hwnd: hwnd,
+		// FLASHW_ALL | FLASHW_TIMERNOFG: keep flashing until the window is
+		// activated, rather than briefly flashing a fixed number of times.
+		flags: flashwAll | flashwTimerNoForeground,
+	}
+	_, _, _ = procFlashWindowEx.Call(uintptr(unsafe.Pointer(&info)))
+}
+
 // ShowNotification presents a Windows notification-area balloon using the
 // application's existing tray icon. The icon is installed by go-view when the
 // root window is created with WithTray.
@@ -46,6 +63,7 @@ func (p *Platform) ShowNotification(options system.NotificationOptions) error {
 	if ret, _, _ := procShellNotifyIconW.Call(nimModify, uintptr(unsafe.Pointer(&data))); ret == 0 {
 		return errors.New("goview: Windows rejected the notification")
 	}
+	flashTaskbarButton(p.trayHwnd)
 	p.notificationMu.Lock()
 	p.notificationLastID = options.ID
 	p.notificationMu.Unlock()

@@ -33,6 +33,7 @@ const (
 // and dependency access remain on Context.
 type WindowController struct {
 	core             *windowCore
+	notifier         *windowNotifier
 	onWindowState    func(WindowState)
 	stateObserverSet bool
 	events           windowEventDispatcher
